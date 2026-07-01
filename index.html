@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TaskBoard — en vivo · Curso Supabase II</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%2300c281'/%3E%3Crect x='3' y='4' width='4' height='8' rx='1' fill='white'/%3E%3Crect x='9' y='4' width='4' height='5' rx='1' fill='white' opacity='.7'/%3E%3C/svg%3E">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<style>
+  :root {
+    --bg: #0b1016;
+    --bg2: #0e1620;
+    --panel: #121b27;
+    --panel2: #16212f;
+    --border: #1f2c3d;
+    --text: #e6edf5;
+    --muted: #8aa0b6;
+    --green: #00c281;       /* verde Supabase */
+    --green-dim: #0a8f63;
+    --cyan: #38bdf8;
+    --violet: #a78bfa;
+    --amber: #fbbf24;
+    --rose: #fb7185;
+    --todo: #38bdf8;
+    --doing: #fbbf24;
+    --done: #00c281;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1200px 600px at 80% -10%, rgba(0,194,129,.10), transparent 60%),
+      radial-gradient(900px 500px at 0% 110%, rgba(167,139,250,.10), transparent 55%),
+      var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+  }
+
+  /* ---------- Header ---------- */
+  header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 18px 28px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(18,27,39,.9), rgba(11,16,22,.6));
+    backdrop-filter: blur(6px);
+    position: sticky; top: 0; z-index: 20;
+  }
+  .logo {
+    font-size: 20px; font-weight: 800; letter-spacing: .3px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .logo .mark {
+    width: 26px; height: 26px; border-radius: 7px;
+    background: linear-gradient(135deg, var(--green), var(--cyan));
+    box-shadow: 0 0 18px rgba(0,194,129,.5);
+  }
+  .logo b { color: var(--green); }
+  .sub { font-size: 12px; color: var(--muted); font-weight: 500; }
+  header .spacer { flex: 1; }
+  #conn {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 12.5px; font-weight: 600;
+    padding: 6px 13px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--panel);
+  }
+  #conn .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--amber); animation: breathe 2.6s ease-in-out infinite; }
+  #conn.live .dot { background: var(--green); }
+  #conn.live { border-color: var(--green-dim); color: #b8f5dc; }
+  @keyframes breathe { 0%,100%{ opacity:.55; transform:scale(.85);} 50%{ opacity:1; transform:scale(1);} }
+
+  /* ---------- Stats ---------- */
+  .stats { display: flex; gap: 12px; padding: 18px 28px 4px; flex-wrap: wrap; }
+  .stat {
+    flex: 1; min-width: 130px;
+    background: linear-gradient(160deg, var(--panel2), var(--panel));
+    border: 1px solid var(--border); border-radius: 14px;
+    padding: 14px 16px; position: relative; overflow: hidden;
+  }
+  .stat::before { content:""; position:absolute; inset:0 auto 0 0; width:3px; background: var(--green); opacity:.8; }
+  .stat.todo::before { background: var(--todo); }
+  .stat.doing::before { background: var(--doing); }
+  .stat.done::before { background: var(--done); }
+  .stat .num { font-size: 28px; font-weight: 800; line-height: 1; }
+  .stat .lbl { font-size: 11.5px; color: var(--muted); margin-top: 6px; text-transform: uppercase; letter-spacing: .8px; }
+  .stat .num.bump { animation: bump .45s ease; }
+  @keyframes bump { 0%{ transform:scale(1);} 35%{ transform:scale(1.25); color: var(--green);} 100%{ transform:scale(1);} }
+
+  /* ---------- Board ---------- */
+  .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 20px 28px 28px; }
+  @media (max-width: 900px){ .board { grid-template-columns: 1fr; } }
+  .col {
+    background: linear-gradient(180deg, rgba(22,33,47,.7), rgba(18,27,39,.5));
+    border: 1px solid var(--border); border-radius: 16px;
+    padding: 14px; min-height: 320px; transition: border-color .2s, box-shadow .2s;
+  }
+  .col.drag-over { border-color: var(--green); box-shadow: 0 0 0 1px var(--green), 0 0 26px rgba(0,194,129,.18); }
+  .col-head { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; padding: 0 4px; }
+  .col-head .pip { width: 11px; height: 11px; border-radius: 50%; }
+  .col[data-estado="todo"]  .pip { background: var(--todo); box-shadow: 0 0 10px var(--todo); }
+  .col[data-estado="doing"] .pip { background: var(--doing); box-shadow: 0 0 10px var(--doing); }
+  .col[data-estado="done"]  .pip { background: var(--done); box-shadow: 0 0 10px var(--done); }
+  .col-head h2 { font-size: 14px; margin: 0; letter-spacing: .3px; }
+  .col-head .count { margin-left: auto; font-size: 12px; color: var(--muted); background: var(--panel); border:1px solid var(--border); border-radius: 999px; padding: 1px 9px; }
+
+  .add { display: flex; gap: 7px; margin-bottom: 12px; }
+  .add input {
+    flex: 1; background: var(--bg2); border: 1px solid var(--border); border-radius: 9px;
+    padding: 9px 11px; color: var(--text); font-size: 13.5px; font-family: inherit;
+  }
+  .add input:focus { outline: none; border-color: var(--green-dim); box-shadow: 0 0 0 2px rgba(0,194,129,.18); }
+  .add button {
+    background: linear-gradient(135deg, var(--green), var(--green-dim)); color: #042417;
+    border: none; border-radius: 9px; padding: 0 14px; font-weight: 800; cursor: pointer; font-size: 18px;
+  }
+  .add button:hover { filter: brightness(1.08); }
+
+  .card {
+    background: linear-gradient(165deg, #19273a, #141d29);
+    border: 1px solid var(--border); border-radius: 12px;
+    padding: 11px 12px; margin-bottom: 10px; cursor: grab;
+    transition: transform .14s, box-shadow .14s, border-color .14s;
+    position: relative; animation: pop .28s ease;
+  }
+  @keyframes pop { from{ opacity:0; transform: translateY(6px) scale(.98);} to{ opacity:1; transform:none;} }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 10px 22px rgba(0,0,0,.35); border-color: #2b3d54; }
+  .card.dragging { opacity: .5; }
+  .card .top { display: flex; align-items: flex-start; gap: 8px; }
+  .card .prio { width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; flex: none; }
+  .p1{ background:#64748b;} .p2{ background:#38bdf8;} .p3{ background:#a78bfa;} .p4{ background:#fbbf24;} .p5{ background:#fb7185; box-shadow:0 0 9px #fb7185;}
+  .card .ttl { font-size: 13.8px; line-height: 1.4; flex: 1; }
+  .card.done-card .ttl { text-decoration: line-through; color: var(--muted); }
+  .card .meta { font-size: 10.5px; color: var(--muted); margin-top: 7px; display: flex; gap: 8px; align-items: center; }
+  .card .acts { display: flex; gap: 5px; margin-top: 9px; }
+  .card .acts button {
+    background: var(--panel); border: 1px solid var(--border); color: var(--muted);
+    border-radius: 7px; padding: 4px 8px; font-size: 11px; cursor: pointer; font-family: inherit;
+  }
+  .card .acts button:hover { color: var(--text); border-color: #33485f; }
+  .card .acts .done { color: var(--green); }
+  .card .acts .del:hover { color: var(--rose); border-color: var(--rose); }
+
+  /* ---------- Panel API ---------- */
+  .api {
+    margin: 0 28px 30px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 16px; overflow: hidden;
+  }
+  .api-head {
+    display: flex; align-items: center; gap: 10px; padding: 12px 18px;
+    border-bottom: 1px solid var(--border); background: linear-gradient(90deg, rgba(0,194,129,.07), transparent);
+  }
+  .api-head h3 { margin: 0; font-size: 13.5px; }
+  .api-head .hint { font-size: 11.5px; color: var(--muted); }
+  .api-head .spacer { flex: 1; }
+  .api-head button {
+    background: var(--bg2); border: 1px solid var(--border); color: var(--cyan);
+    border-radius: 8px; padding: 6px 12px; font-size: 12px; cursor: pointer; font-family: inherit; font-weight: 600;
+  }
+  .api-head button:hover { border-color: var(--cyan); }
+  .api-body { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); }
+  @media (max-width: 760px){ .api-body { grid-template-columns: 1fr; } }
+  .api-body > div { background: var(--panel); padding: 14px 18px; }
+  .api-body .tag { font-size: 10.5px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 8px; }
+  .verb { font-weight: 800; padding: 1px 8px; border-radius: 6px; font-size: 11.5px; }
+  .verb.GET{ background:#0e3a52; color:#7dd3fc;} .verb.POST{ background:#0d3b2a; color:#6ee7b7;}
+  .verb.PATCH{ background:#3a330d; color:#fde68a;} .verb.DELETE{ background:#3a1620; color:#fda4af;}
+  pre {
+    margin: 0; font-family: Consolas, "Cascadia Code", monospace; font-size: 12px;
+    color: #cbd5e1; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: auto;
+  }
+  .ep { font-family: Consolas, monospace; font-size: 12px; color: #93c5fd; margin-top: 8px; word-break: break-all; }
+  .empty-note { color: var(--muted); font-size: 12.5px; }
+
+  .banner {
+    margin: 16px 28px 0; padding: 11px 16px; border-radius: 12px; font-size: 13px;
+    border: 1px solid #3a3410; background: linear-gradient(90deg, rgba(251,191,36,.10), transparent); color: #fde68a;
+  }
+  .banner b { color: #fff; }
+  .banner.hidden { display: none; }
+  ::-webkit-scrollbar { width: 9px; height: 9px; }
+  ::-webkit-scrollbar-thumb { background: #25344a; border-radius: 5px; }
+</style>
+</head>
+<body>
+  <header>
+    <div class="logo"><span class="mark"></span> Task<b>Board</b></div>
+    <div class="sub">en vivo · Curso Supabase II</div>
+    <div class="spacer"></div>
+    <span id="conn"><span class="dot"></span><span id="conn-text">modo demo</span></span>
+  </header>
+
+  <div id="banner" class="banner">
+    <b>Modo demo (offline).</b> Estás viendo datos de ejemplo en memoria. Para conectar tu proyecto real,
+    pega tu <b>Project URL</b> y tu <b>publishable key</b> en <code>config.js</code> y recarga.
+  </div>
+
+  <section class="stats">
+    <div class="stat"><div class="num" id="s-total">0</div><div class="lbl">Tareas totales</div></div>
+    <div class="stat todo"><div class="num" id="s-todo">0</div><div class="lbl">Por hacer</div></div>
+    <div class="stat doing"><div class="num" id="s-doing">0</div><div class="lbl">En curso</div></div>
+    <div class="stat done"><div class="num" id="s-done">0</div><div class="lbl">Hecho</div></div>
+  </section>
+
+  <main class="board" id="board">
+    <div class="col" data-estado="todo">
+      <div class="col-head"><span class="pip"></span><h2>Por hacer</h2><span class="count" data-count="todo">0</span></div>
+      <form class="add" data-estado="todo">
+        <input type="text" placeholder="Nueva tarea…" maxlength="120" autocomplete="off">
+        <button type="submit" title="Agregar">+</button>
+      </form>
+      <div class="list" data-list="todo"></div>
+    </div>
+    <div class="col" data-estado="doing">
+      <div class="col-head"><span class="pip"></span><h2>En curso</h2><span class="count" data-count="doing">0</span></div>
+      <div class="list" data-list="doing"></div>
+    </div>
+    <div class="col" data-estado="done">
+      <div class="col-head"><span class="pip"></span><h2>Hecho</h2><span class="count" data-count="done">0</span></div>
+      <div class="list" data-list="done"></div>
+    </div>
+  </main>
+
+  <section class="api">
+    <div class="api-head">
+      <h3>🔌 Lo que pasa por debajo</h3>
+      <span class="hint">cada acción es una llamada a la API REST de tu tabla <code>tareas</code></span>
+      <span class="spacer"></span>
+      <button id="raw-btn">Ver dato crudo (fetch del M1)</button>
+    </div>
+    <div class="api-body">
+      <div>
+        <div class="tag">Petición</div>
+        <div id="req"><span class="empty-note">Haz una acción en el tablero para ver la petición…</span></div>
+      </div>
+      <div>
+        <div class="tag">Respuesta</div>
+        <div id="res"><pre class="empty-note">—</pre></div>
+      </div>
+    </div>
+  </section>
+
+<script>
+  // ====== Configuración / modo ======
+  const URL = (window.SUPABASE_URL || '').trim();
+  const KEY = (window.SUPABASE_ANON_KEY || '').trim();
+  const LIVE = !!(URL && KEY && !/PEGA|TU-|TU_|xxxx/i.test(URL + KEY));
+  let sb = null;
+  if (LIVE && window.supabase) sb = window.supabase.createClient(URL, KEY);
+
+  const ESTADOS = ['todo', 'doing', 'done'];
+  let tareas = [];
+
+  // ====== Datos demo (offline) ======
+  const DEMO = [
+    { id: 1, titulo: 'Diseñar el esquema de la tabla tareas', estado: 'done',  prioridad: 4, creado_en: hace(3) },
+    { id: 2, titulo: 'Conectar el MCP de Supabase a Claude Code', estado: 'done', prioridad: 5, creado_en: hace(2) },
+    { id: 3, titulo: 'Crear la migración de la columna prioridad', estado: 'doing', prioridad: 3, creado_en: hace(1) },
+    { id: 4, titulo: 'Explicar los tipos de columna en cámara', estado: 'doing', prioridad: 4, creado_en: hace(1) },
+    { id: 5, titulo: 'Grabar el Bloque 5 con la app en vivo', estado: 'todo', prioridad: 5, creado_en: hace(0) },
+    { id: 6, titulo: 'Revisar los Advisors de seguridad', estado: 'todo', prioridad: 2, creado_en: hace(0) },
+  ];
+  let demoSeq = 7;
+  function hace(d){ const t = new Date(Date.now() - d*86400000); return t.toISOString(); }
+
+  // ====== Panel API ======
+  function showReq(verb, endpoint, body) {
+    const el = document.getElementById('req');
+    el.innerHTML = `<span class="verb ${verb}">${verb}</span>` +
+      `<div class="ep">${endpoint}</div>` +
+      (body ? `<pre style="margin-top:10px">${esc(JSON.stringify(body, null, 2))}</pre>` : '');
+  }
+  function showRes(data, ok = true) {
+    document.getElementById('res').innerHTML =
+      `<pre style="${ok ? '' : 'color:#fda4af'}">${esc(typeof data === 'string' ? data : JSON.stringify(data, null, 2))}</pre>`;
+  }
+  function esc(s){ return String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+  const REST = (URL || 'https://TU-PROYECTO.supabase.co') + '/rest/v1/tareas';
+
+  // ====== Carga ======
+  async function load() {
+    if (LIVE) {
+      showReq('GET', REST + '?select=*&order=creado_en.desc');
+      const { data, error } = await sb.from('tareas').select('*').order('creado_en', { ascending: false });
+      if (error) { showRes(error.message, false); return; }
+      tareas = data || [];
+      showRes(tareas);
+    } else {
+      tareas = DEMO.slice();
+    }
+    render();
+  }
+
+  // ====== Acciones ======
+  async function addTarea(titulo, estado) {
+    const nueva = { titulo, estado, prioridad: 3, completada: estado === 'done', creado_en: new Date().toISOString() };
+    if (LIVE) {
+      showReq('POST', REST, nueva);
+      const { data, error } = await sb.from('tareas').insert(nueva).select();
+      if (error) return showRes(error.message, false);
+      showRes(data); tareas.unshift(...(data || []));
+    } else {
+      nueva.id = demoSeq++; tareas.unshift(nueva);
+      showReq('POST', REST, nueva); showRes([nueva]);
+    }
+    render(true);
+  }
+
+  async function moveTarea(id, estado) {
+    const t = tareas.find(x => x.id == id); if (!t || t.estado === estado) return;
+    const patch = { estado, completada: estado === 'done' };
+    if (LIVE) {
+      showReq('PATCH', REST + '?id=eq.' + id, patch);
+      const { data, error } = await sb.from('tareas').update(patch).eq('id', id).select();
+      if (error) return showRes(error.message, false);
+      showRes(data);
+    } else {
+      showReq('PATCH', REST + '?id=eq.' + id, patch); showRes([{ ...t, ...patch }]);
+    }
+    Object.assign(t, patch); render(true);
+  }
+
+  async function delTarea(id) {
+    if (LIVE) {
+      showReq('DELETE', REST + '?id=eq.' + id);
+      const { error } = await sb.from('tareas').delete().eq('id', id);
+      if (error) return showRes(error.message, false);
+      showRes('204 No Content — fila eliminada');
+    } else {
+      showReq('DELETE', REST + '?id=eq.' + id); showRes('204 No Content — fila eliminada');
+    }
+    tareas = tareas.filter(x => x.id != id); render(true);
+  }
+
+  // ====== Ver dato crudo (el fetch del Módulo 1) ======
+  document.getElementById('raw-btn').onclick = async () => {
+    if (!LIVE) {
+      showReq('GET', REST + '?select=*  (headers: apikey + Authorization: Bearer <publishable>)');
+      showRes(tareas.map(({id,titulo,estado,prioridad}) => ({id,titulo,estado,prioridad})));
+      return;
+    }
+    showReq('GET', REST + '?select=*', { headers: 'apikey + Authorization: Bearer <publishable>' });
+    try {
+      const r = await fetch(REST + '?select=*', { headers: { apikey: KEY, Authorization: 'Bearer ' + KEY } });
+      const data = await r.json();
+      showRes(data);
+    } catch (e) { showRes(String(e), false); }
+  };
+
+  // ====== Render ======
+  function render(bump = false) {
+    const counts = { todo: 0, doing: 0, done: 0 };
+    for (const e of ESTADOS) {
+      const list = document.querySelector(`[data-list="${e}"]`);
+      list.innerHTML = '';
+      const items = tareas.filter(t => t.estado === e);
+      counts[e] = items.length;
+      for (const t of items) list.appendChild(card(t));
+      document.querySelector(`[data-count="${e}"]`).textContent = items.length;
+    }
+    setNum('s-total', tareas.length, bump);
+    setNum('s-todo', counts.todo, bump);
+    setNum('s-doing', counts.doing, bump);
+    setNum('s-done', counts.done, bump);
+  }
+  function setNum(id, v, bump) {
+    const el = document.getElementById(id);
+    if (el.textContent != v && bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+    el.textContent = v;
+  }
+
+  function card(t) {
+    const div = document.createElement('div');
+    div.className = 'card' + (t.estado === 'done' ? ' done-card' : '');
+    div.draggable = true; div.dataset.id = t.id;
+    const fecha = new Date(t.creado_en || Date.now()).toLocaleDateString('es', { day: '2-digit', month: 'short' });
+    div.innerHTML =
+      `<div class="top"><span class="prio p${t.prioridad || 3}" title="prioridad ${t.prioridad || 3}"></span>` +
+      `<span class="ttl">${esc(t.titulo)}</span></div>` +
+      `<div class="meta">#${t.id} · ${fecha} · prioridad ${t.prioridad || 3}</div>` +
+      `<div class="acts">` +
+        (t.estado !== 'todo' ? `<button data-move="todo">← Por hacer</button>` : '') +
+        (t.estado !== 'doing' ? `<button data-move="doing">En curso</button>` : '') +
+        (t.estado !== 'done' ? `<button class="done" data-move="done">✓ Hecho</button>` : '') +
+        `<button class="del" data-del="1">🗑</button>` +
+      `</div>`;
+    div.querySelectorAll('[data-move]').forEach(b => b.onclick = () => moveTarea(t.id, b.dataset.move));
+    div.querySelector('[data-del]').onclick = () => delTarea(t.id);
+    div.addEventListener('dragstart', e => { div.classList.add('dragging'); e.dataTransfer.setData('id', t.id); });
+    div.addEventListener('dragend', () => div.classList.remove('dragging'));
+    return div;
+  }
+
+  // ====== Drag & drop ======
+  document.querySelectorAll('.col').forEach(col => {
+    col.addEventListener('dragover', e => { e.preventDefault(); col.classList.add('drag-over'); });
+    col.addEventListener('dragleave', () => col.classList.remove('drag-over'));
+    col.addEventListener('drop', e => {
+      e.preventDefault(); col.classList.remove('drag-over');
+      const id = e.dataTransfer.getData('id');
+      if (id) moveTarea(id, col.dataset.estado);
+    });
+  });
+
+  // ====== Form agregar ======
+  document.querySelectorAll('.add').forEach(form => {
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const input = form.querySelector('input');
+      const v = input.value.trim();
+      if (v) { addTarea(v, form.dataset.estado); input.value = ''; }
+    });
+  });
+
+  // ====== Estado de conexión ======
+  (function setConn() {
+    const conn = document.getElementById('conn');
+    const txt = document.getElementById('conn-text');
+    const banner = document.getElementById('banner');
+    if (LIVE) {
+      conn.classList.add('live'); txt.textContent = 'conectado · ' + URL.replace('https://', '').split('.')[0];
+      banner.classList.add('hidden');
+    } else {
+      txt.textContent = 'modo demo';
+    }
+  })();
+
+  load();
+</script>
+</body>
+</html>

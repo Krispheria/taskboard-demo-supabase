@@ -1,0 +1,14 @@
+# Dependencias (esta app no usa, pero por si acaso)
+node_modules/
+
+# Basura de sistema / editor
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
+
+# Notas:
+# config.js SÍ se versiona (viene vacío = modo demo). Cada alumno pega ahí SU
+# Project URL + publishable key. La publishable es pública por diseño, no es un secreto.
+# NUNCA pongas la secret / service_role key en este repo.
