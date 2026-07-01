@@ -244,11 +244,21 @@
 
 <script>
   // ====== Configuración / modo ======
-  const URL = (window.SUPABASE_URL || '').trim();
+  // Normaliza la URL: quita el /rest/v1/ y las barras finales (error común al pegarla).
+  // OJO: la variable NO se puede llamar "URL" — pisaría el constructor global URL que usa supabase-js.
+  const SB_URL = (window.SUPABASE_URL || '').trim().replace(/\/+$/, '').replace(/\/rest\/v1$/, '');
   const KEY = (window.SUPABASE_ANON_KEY || '').trim();
-  const LIVE = !!(URL && KEY && !/PEGA|TU-|TU_|xxxx/i.test(URL + KEY));
-  let sb = null;
-  if (LIVE && window.supabase) sb = window.supabase.createClient(URL, KEY);
+  const CONFIGURED = !!(SB_URL && KEY && !/PEGA|TU-|TU_|xxxx/i.test(SB_URL + KEY));
+  let sb = null, connError = '';
+  if (CONFIGURED && window.supabase) {
+    try {
+      sb = window.supabase.createClient(SB_URL, KEY);
+    } catch (e) {
+      connError = 'La URL de Supabase no es válida. Debe ser https://TU-PROYECTO.supabase.co (sin /rest/v1/ al final). Revisa config.js.';
+      console.error('TaskBoard:', connError, e);
+    }
+  }
+  const LIVE = CONFIGURED && !!sb;
 
   const ESTADOS = ['todo', 'doing', 'done'];
   let tareas = [];
@@ -277,7 +287,7 @@
       `<pre style="${ok ? '' : 'color:#fda4af'}">${esc(typeof data === 'string' ? data : JSON.stringify(data, null, 2))}</pre>`;
   }
   function esc(s){ return String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
-  const REST = (URL || 'https://TU-PROYECTO.supabase.co') + '/rest/v1/tareas';
+  const REST = (SB_URL || 'https://TU-PROYECTO.supabase.co') + '/rest/v1/tareas';
 
   // ====== Carga ======
   async function load() {
@@ -420,8 +430,11 @@
     const txt = document.getElementById('conn-text');
     const banner = document.getElementById('banner');
     if (LIVE) {
-      conn.classList.add('live'); txt.textContent = 'conectado · ' + URL.replace('https://', '').split('.')[0];
+      conn.classList.add('live'); txt.textContent = 'conectado · ' + SB_URL.replace('https://', '').split('.')[0];
       banner.classList.add('hidden');
+    } else if (connError) {
+      txt.textContent = 'error de config';
+      banner.innerHTML = '<b>No se pudo conectar.</b> ' + connError;
     } else {
       txt.textContent = 'modo demo';
     }
