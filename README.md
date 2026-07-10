@@ -1,97 +1,117 @@
-# TaskBoard — demo del Curso de Supabase (Módulo 2)
+# TaskBoard — la app del Curso de Supabase (Módulo 2)
 
-Un tablero de tareas (kanban de 3 columnas) que se conecta a **tu propio proyecto de Supabase**.
-Cada acción que haces en el tablero (crear, mover, completar, borrar una tarea) se convierte en una
-**llamada real a la API de tu base de datos**, y la app te muestra —abajo— exactamente qué petición
-se envió. Es la forma de *ver* cómo una app habla con Supabase.
+Un tablero de tareas que conectas a **tu propio proyecto de Supabase**. Cada vez que creas, mueves o borras una tarea, la app hace una **llamada real a tu base de datos** y te muestra —abajo— qué pasó por debajo. Es la forma de *ver* cómo una app habla con Supabase.
 
-Hecho a propósito **sin frameworks ni instalaciones**: solo HTML, `supabase-js` por CDN y un
-mini-servidor de Node. Si tienes Node, ya puedes correrlo.
+No necesitas saber programar. Hecho a propósito **sin instalaciones raras**: solo descargas, pones dos datos y funciona.
+
+> ⏱️ **En unos 5 minutos lo tienes andando.** Sigue los pasos en orden, sin saltarte ninguno.
 
 ---
 
-## 1. Requisitos
+## 🎬 Primero, míralo funcionar (modo demo, sin configurar nada)
 
-- **Node.js 18 o superior** instalado ([nodejs.org](https://nodejs.org)).
-- Una cuenta gratis en [supabase.com](https://supabase.com) (para el modo conectado).
+Antes de conectar nada, la app trae un **modo demo** con tareas de ejemplo. Sirve para verla en 30 segundos.
 
-## 2. Clonar y arrancar
+### Paso 1 — Instala Node.js (solo una vez)
+Es el programa que "enciende" la app en tu computadora.
+1. Entra a **[nodejs.org](https://nodejs.org)**.
+2. Descarga el botón grande que dice **LTS** e instálalo (Siguiente → Siguiente → Finalizar).
 
-```bash
-git clone <URL-DE-ESTE-REPO>
-cd taskboard-vivo
-node servidor.js
-```
+### Paso 2 — Descarga esta app
+1. En la página de este proyecto en GitHub, botón verde **`< > Code`** → **Download ZIP**.
+2. **Descomprime** el ZIP (clic derecho → *Extraer todo*). Te queda una carpeta con los archivos de la app.
 
-Abre **http://localhost:3220** en tu navegador. *(En Windows también puedes hacer doble clic en
-`abrir-demo.bat`.)*
+> ¿Sabes usar Git? Entonces: `git clone https://github.com/Krispheria/taskboard-demo-supabase.git`
 
-Al arrancar así, la app funciona en **modo demo**: trae 6 tareas de ejemplo en memoria y todo
-funciona sin conectar nada. Perfecto para probarla en 30 segundos.
+### Paso 3 — Ábrela
+- **En Windows:** entra a la carpeta y haz **doble clic en `abrir-demo.bat`**. Se abre sola en el navegador.
+- **En Mac / Linux (o si el .bat no abre):** abre una terminal **dentro de esa carpeta** y escribe:
+  ```bash
+  node servidor.js
+  ```
+  Luego entra a **http://localhost:3220** en tu navegador.
+
+Verás el tablero con tareas de ejemplo y, arriba, una etiqueta que dice **"modo demo"**. ¡Funciona! Ahora vamos a conectarlo a tu Supabase.
 
 ---
 
-## 3. Conectar TU propio Supabase (modo real)
+## 🔌 Conecta TU proyecto de Supabase (modo real)
 
-Cuando quieras que la app guarde de verdad en tu base de datos:
+Aquí la app empieza a guardar de verdad en tu base de datos. Son **4 pasos**.
 
-### Paso 1 — Crea la tabla
-En tu proyecto de Supabase, abre **SQL Editor → New query**, pega el contenido de
-[`setup.sql`](./setup.sql) y dale **Run**. Eso crea la tabla `tareas` con unas tareas de ejemplo.
+### Paso 1 — Crea tu proyecto y tu tabla
+1. Crea una cuenta gratis en **[supabase.com](https://supabase.com)** y dale a **New project** (elige un nombre y una contraseña; espera ~2 minutos a que se cree).
+2. Cuando esté listo, en el menú de la izquierda abre **SQL Editor** → **New query**.
+3. Abre el archivo **`setup.sql`** de esta carpeta, **copia todo** su contenido, **pégalo** en el SQL Editor y dale **Run** (▶).
 
-> La tabla se crea **sin seguridad (RLS)** a propósito, para que la app pueda leer y escribir sin
-> pedir login todavía. Está bien para aprender; **no lo uses con datos reales**. La seguridad se ve
-> en el Módulo 3 del curso.
+Eso crea la tabla `tareas` con unas tareas de ejemplo. ✅
 
-### Paso 2 — Copia tus dos datos
-En tu proyecto: **⚙️ Project Settings**
-- **Project URL** → sección *Data API* (algo como `https://xxxxxxxx.supabase.co`)
-- **Publishable key** → sección *API Keys* (empieza con `sb_publishable_...`; si tu proyecto usa las
-  claves antiguas, es la **anon** key, ese texto largo que empieza con `eyJ...`)
+> La tabla se crea **sin seguridad** a propósito, para que la app funcione sin pedir login todavía. Está bien para aprender; **no la uses con datos reales**. La seguridad se ve en el Módulo 3.
 
-### Paso 3 — Pégalos en `config.js`
-Abre el archivo `config.js` y rellena las dos líneas:
+### Paso 2 — Copia tus DOS datos
+Necesitas dos cosas de tu proyecto. Las dos están en el mismo lugar: **⚙️ Project Settings** (abajo a la izquierda del dashboard).
+
+| Dato | Dónde encontrarlo | Cómo se ve |
+|---|---|---|
+| **1. Project URL** | Project Settings → **Data API** | `https://abcdefg.supabase.co` |
+| **2. Clave pública** | Project Settings → **API Keys** → **Publishable** | empieza con `sb_publishable_...` |
+
+> 💡 Si tu proyecto todavía muestra las claves antiguas, la clave pública es la que se llama **`anon`** (un texto largo que empieza con `eyJ...`). Sirve igual.
+
+### Paso 3 — Pega esos datos en `config.js`
+En la carpeta de la app hay un archivo llamado **`config.js`**. Ábrelo con el Bloc de notas (o cualquier editor) y rellena las dos líneas, cada dato **entre las comillas**:
 
 ```js
-window.SUPABASE_URL = "https://xxxxxxxx.supabase.co";
-window.SUPABASE_ANON_KEY = "sb_publishable_...";
+window.SUPABASE_URL = "https://abcdefg.supabase.co";
+window.SUPABASE_ANON_KEY = "sb_publishable_xxxxxxxxxxxxxxxxx";
 ```
 
-### Paso 4 — Recarga
-Recarga http://localhost:3220. El indicador de arriba pasa de **"modo demo"** a **"conectado"**.
-Ahora cada tarea que crees o muevas se guarda en tu base de Supabase de verdad. Compruébalo en el
-**Table Editor** de tu proyecto: ahí están tus tareas.
+**Guarda el archivo** (Ctrl+S).
+
+> ⚠️ **La URL termina en `.supabase.co`** — nada después. Si copiaste algo que termina en `/rest/v1/`, bórralo hasta dejar solo `https://tu-proyecto.supabase.co`.
+
+*(Hay un archivo `config.example.js` con el mismo formato, por si quieres ver un ejemplo.)*
+
+### Paso 4 — Recarga y listo
+Vuelve al navegador (http://localhost:3220) y **recarga con F5**. La etiqueta de arriba pasa de **"modo demo"** a **"conectado"**. 🎉
+
+Desde ahora, cada tarea que crees o muevas se guarda de verdad en tu Supabase. Compruébalo: en tu proyecto, abre **Table Editor** → tabla `tareas`, y ahí están tus cambios.
 
 ---
 
-## 4. ¿Es seguro poner la clave en `config.js`?
+## ❓ "¿Y el archivo `.env`? Yo esperaba un `.env`…"
 
-**Sí, la *publishable key* (o *anon*) es pública por diseño**: va en el frontend de toda app hecha
-con Supabase, cualquiera puede verla, y está bien. Identifica tu proyecto, no da acceso total.
+**Esta app no usa `.env`, y no lo necesitas.** El `.env` se usa en apps que se "compilan" en un servidor. Esta es una web sencilla que corre directo en tu navegador, así que su configuración va en **`config.js`** — que es, en la práctica, tu archivo de configuración. Es más simple: pegas dos líneas y ya.
 
-Lo que **JAMÁS** debes poner en `config.js` ni en ningún archivo del frontend es la **secret key**
-(o *service_role*): esa se salta toda la seguridad y solo vive en un servidor. Si la tuya se filtra,
-rótala desde el dashboard de Supabase.
+Y tranquilo por la seguridad: la clave que pones ahí es la **pública**, hecha para vivir en el navegador (se explica abajo). Ponerla en un `.env` no la haría "más secreta" en una app de este tipo.
 
 ---
 
-## 5. Qué te muestra la app
+## 🔐 ¿Es seguro poner la clave en `config.js`?
+
+**Sí — porque es la clave PÚBLICA.** La *publishable key* (o *anon*) está diseñada para ir en el frontend de cualquier app de Supabase: cualquiera puede verla y no pasa nada, solo identifica tu proyecto.
+
+Lo que **JAMÁS** debes poner aquí ni en ningún archivo de la app es la **secret key** (o *service_role*): esa se salta toda la seguridad y solo vive en servidores. Si alguna vez la expones por error, entra al dashboard de Supabase y **rótala** (la regeneras).
+
+---
+
+## 🆘 Si algo no funciona
+
+| Lo que ves | Qué hacer |
+|---|---|
+| Sigue diciendo **"modo demo"** tras llenar `config.js` | Recarga con **F5**. Revisa que pegaste los datos **entre las comillas** y que **guardaste** el archivo. |
+| **"La URL de Supabase no es válida"** | Tu URL debe ser `https://tu-proyecto.supabase.co`, sin `/rest/v1/` ni barra al final. Bórralo y recarga. |
+| No aparecen tareas / **error de permisos** | Asegúrate de haber corrido `setup.sql` en el **mismo** proyecto del que copiaste la URL y la clave. |
+| **`node` no se reconoce** | No instalaste Node.js (o hay que reabrir la terminal). Vuelve al Paso 1 del modo demo. |
+| El navegador no abre solo | Escribe a mano **http://localhost:3220** en la barra de direcciones. |
+
+---
+
+## 🧩 Qué te muestra la app (para el curso)
 
 - **Tablero de 3 columnas** (Por hacer / En curso / Hecho): crear, arrastrar, completar y borrar tareas.
-- **Panel "lo que pasa por debajo":** por cada acción ves el método y el endpoint de la API
-  (`POST` al crear, `PATCH` al mover, `DELETE` al borrar) y la respuesta. Así entiendes que la app
-  no tiene magia: habla con una API REST que Supabase generó sola a partir de tu tabla.
+- **Panel "lo que pasa por debajo":** por cada acción ves la llamada a la API (`POST` al crear, `PATCH` al mover, `DELETE` al borrar). Así entiendes que la app no tiene magia: habla con una API que Supabase generó sola a partir de tu tabla.
 - **Contadores en vivo** que reflejan lo que hay en tu tabla.
-
----
-
-## 6. Solución de problemas
-
-- **"La app dice 'modo demo' aunque llené `config.js'".** Recarga con caché limpia (Ctrl+F5) y
-  revisa que no dejaste comillas vacías. La URL debe empezar con `https://`.
-- **No aparece nada / error de permisos al conectar.** Asegúrate de haber corrido `setup.sql` en el
-  **mismo** proyecto de donde copiaste la URL y la clave.
-- **`node` no se reconoce.** Instala Node.js 18+ y reabre la terminal.
 
 ---
 
