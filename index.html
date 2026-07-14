@@ -182,6 +182,52 @@
   .banner.hidden { display: none; }
   ::-webkit-scrollbar { width: 9px; height: 9px; }
   ::-webkit-scrollbar-thumb { background: #25344a; border-radius: 5px; }
+
+  /* ---------- Auth ---------- */
+  .hidden { display: none !important; }
+  .user-info { display: inline-flex; align-items: center; gap: 9px; font-size: 12.5px; color: var(--muted); }
+  .user-info b { color: var(--text); font-weight: 600; }
+  .user-info button {
+    background: var(--panel); border: 1px solid var(--border); color: var(--rose);
+    border-radius: 8px; padding: 5px 11px; font-size: 12px; cursor: pointer; font-family: inherit; font-weight: 600;
+  }
+  .user-info button:hover { border-color: var(--rose); }
+
+  .auth-screen { display: flex; align-items: center; justify-content: center; padding: 64px 20px; }
+  .auth-card {
+    width: 100%; max-width: 380px;
+    background: linear-gradient(160deg, var(--panel2), var(--panel));
+    border: 1px solid var(--border); border-radius: 18px; padding: 30px 26px;
+    box-shadow: 0 20px 50px rgba(0,0,0,.35);
+  }
+  .auth-card h2 { margin: 0 0 6px; font-size: 19px; }
+  .auth-sub { margin: 0 0 20px; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+  .auth-tabs {
+    display: flex; gap: 6px; margin-bottom: 20px;
+    background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 3px;
+  }
+  .auth-tabs button {
+    flex: 1; background: transparent; border: none; color: var(--muted); font-family: inherit;
+    font-weight: 700; font-size: 12.5px; padding: 8px 0; border-radius: 8px; cursor: pointer;
+    transition: background .15s, color .15s;
+  }
+  .auth-tabs button.active { background: linear-gradient(135deg, var(--green), var(--green-dim)); color: #042417; }
+  #auth-form { display: flex; flex-direction: column; gap: 14px; }
+  #auth-form label { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
+  #auth-form input {
+    background: var(--bg2); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px;
+    color: var(--text); font-size: 13.5px; font-family: inherit;
+  }
+  #auth-form input:focus { outline: none; border-color: var(--green-dim); box-shadow: 0 0 0 2px rgba(0,194,129,.18); }
+  #auth-form button[type="submit"] {
+    margin-top: 4px; background: linear-gradient(135deg, var(--green), var(--green-dim)); color: #042417;
+    border: none; border-radius: 9px; padding: 11px; font-weight: 800; font-size: 13.5px; cursor: pointer;
+  }
+  #auth-form button[type="submit"]:hover { filter: brightness(1.08); }
+  #auth-form button[type="submit"]:disabled { opacity: .6; cursor: default; filter: none; }
+  .auth-msg { margin-top: 15px; padding: 10px 13px; border-radius: 10px; font-size: 12.5px; line-height: 1.5; }
+  .auth-msg.error { background: rgba(251,113,133,.12); border: 1px solid rgba(251,113,133,.35); color: #fda4af; }
+  .auth-msg.info { background: rgba(0,194,129,.10); border: 1px solid rgba(0,194,129,.3); color: #b8f5dc; }
 </style>
 </head>
 <body>
@@ -189,6 +235,10 @@
     <div class="logo"><span class="mark"></span> Task<b>Board</b></div>
     <div class="sub">en vivo · Curso Supabase II</div>
     <div class="spacer"></div>
+    <span id="user-info" class="user-info hidden">
+      <b id="user-email"></b>
+      <button id="logout-btn" type="button">Cerrar sesión</button>
+    </span>
     <span id="conn"><span class="dot"></span><span id="conn-text">modo demo</span></span>
   </header>
 
@@ -197,6 +247,29 @@
     pega tu <b>Project URL</b> y tu <b>publishable key</b> en <code>config.js</code> y recarga.
   </div>
 
+  <section id="auth-screen" class="auth-screen hidden">
+    <div class="auth-card">
+      <h2 id="auth-title">Inicia sesión</h2>
+      <p class="auth-sub">Conéctate para usar tu TaskBoard conectado a Supabase.</p>
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" data-mode="login">Iniciar sesión</button>
+        <button type="button" class="auth-tab" data-mode="register">Registrarse</button>
+      </div>
+      <form id="auth-form">
+        <label>Email
+          <input type="email" id="auth-email" required autocomplete="email" placeholder="tu@email.com">
+        </label>
+        <label>Contraseña
+          <input type="password" id="auth-password" required minlength="6" autocomplete="current-password" placeholder="mínimo 6 caracteres">
+        </label>
+        <button type="submit" id="auth-submit">Iniciar sesión</button>
+      </form>
+      <div id="auth-error" class="auth-msg error hidden"></div>
+      <div id="auth-info" class="auth-msg info hidden"></div>
+    </div>
+  </section>
+
+  <div id="app-content" class="hidden">
   <section class="stats">
     <div class="stat"><div class="num" id="s-total">0</div><div class="lbl">Tareas totales</div></div>
     <div class="stat todo"><div class="num" id="s-todo">0</div><div class="lbl">Por hacer</div></div>
@@ -241,6 +314,7 @@
       </div>
     </div>
   </section>
+  </div>
 
 <script>
   // ====== Configuración / modo ======
@@ -440,7 +514,107 @@
     }
   })();
 
-  load();
+  // ====== Autenticación (Supabase Auth) ======
+  // Capa aparte, encima de todo lo anterior: no toca la lógica del tablero ni la conexión ya existente.
+  const authScreen = document.getElementById('auth-screen');
+  const appContent = document.getElementById('app-content');
+  const userInfo = document.getElementById('user-info');
+  const userEmailEl = document.getElementById('user-email');
+  const authForm = document.getElementById('auth-form');
+  const authEmail = document.getElementById('auth-email');
+  const authPassword = document.getElementById('auth-password');
+  const authError = document.getElementById('auth-error');
+  const authInfo = document.getElementById('auth-info');
+  const authSubmit = document.getElementById('auth-submit');
+  const authTitle = document.getElementById('auth-title');
+  let authMode = 'login';
+
+  function hideAuthMsgs() { authError.classList.add('hidden'); authInfo.classList.add('hidden'); }
+  function showAuthError(msg) { authInfo.classList.add('hidden'); authError.textContent = msg; authError.classList.remove('hidden'); }
+  function showAuthInfo(msg) { authError.classList.add('hidden'); authInfo.textContent = msg; authInfo.classList.remove('hidden'); }
+
+  function setAuthMode(mode) {
+    authMode = mode;
+    document.querySelectorAll('.auth-tab').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+    authTitle.textContent = mode === 'login' ? 'Inicia sesión' : 'Crea tu cuenta';
+    authSubmit.textContent = mode === 'login' ? 'Iniciar sesión' : 'Registrarse';
+    authPassword.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+    hideAuthMsgs();
+  }
+  document.querySelectorAll('.auth-tab').forEach(b => b.onclick = () => setAuthMode(b.dataset.mode));
+
+  // Traduce los mensajes de error de Supabase Auth a algo claro en español.
+  function traducirErrorAuth(msg) {
+    const m = (msg || '').toLowerCase();
+    if (m.includes('already registered') || m.includes('already exists') || m.includes('user already'))
+      return 'Ese email ya está registrado. Prueba iniciar sesión.';
+    if (m.includes('invalid login credentials'))
+      return 'Email o contraseña incorrectos.';
+    if (m.includes('password') && (m.includes('at least') || m.includes('6') || m.includes('short')))
+      return 'La contraseña debe tener al menos 6 caracteres.';
+    if (m.includes('unable to validate') || m.includes('invalid email') || m.includes('is invalid'))
+      return 'Ese email no parece válido.';
+    if (m.includes('email not confirmed'))
+      return 'Confirma tu email antes de iniciar sesión (revisa tu bandeja de entrada).';
+    if (m.includes('rate limit'))
+      return 'Demasiados intentos. Espera un momento y vuelve a intentar.';
+    return msg || 'Ocurrió un error inesperado.';
+  }
+
+  if (authForm) {
+    authForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAuthMsgs();
+      const email = authEmail.value.trim();
+      const password = authPassword.value;
+      if (!email || !password) return;
+      authSubmit.disabled = true;
+      try {
+        if (authMode === 'register') {
+          const { data, error } = await sb.auth.signUp({ email, password });
+          if (error) return showAuthError(traducirErrorAuth(error.message));
+          if (data.user && !data.session) {
+            showAuthInfo('Cuenta creada. Revisa tu email para confirmar antes de iniciar sesión.');
+          }
+        } else {
+          const { error } = await sb.auth.signInWithPassword({ email, password });
+          if (error) return showAuthError(traducirErrorAuth(error.message));
+        }
+      } finally {
+        authSubmit.disabled = false;
+      }
+    });
+  }
+
+  function mostrarApp(session) {
+    authScreen.classList.add('hidden');
+    appContent.classList.remove('hidden');
+    userInfo.classList.remove('hidden');
+    userEmailEl.textContent = session.user.email;
+    load();
+  }
+  function mostrarAuth() {
+    appContent.classList.add('hidden');
+    userInfo.classList.add('hidden');
+    authScreen.classList.remove('hidden');
+    if (authForm) authForm.reset();
+    hideAuthMsgs();
+  }
+
+  const logoutBtn = document.getElementById('logout-btn');
+  if (logoutBtn) logoutBtn.onclick = () => sb.auth.signOut();
+
+  if (LIVE) {
+    // onAuthStateChange dispara de inmediato con la sesión actual (o null) al suscribirse,
+    // y luego en cada login/logout — sin recargar la página.
+    sb.auth.onAuthStateChange((_event, session) => {
+      if (session) mostrarApp(session); else mostrarAuth();
+    });
+  } else {
+    // Sin Supabase configurado no hay Auth real posible: se mantiene el tablero demo tal cual.
+    appContent.classList.remove('hidden');
+    load();
+  }
 </script>
 </body>
 </html>
